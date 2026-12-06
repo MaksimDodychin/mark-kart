@@ -31353,8 +31353,34 @@ function placePortalTyped(maker, type, i, lat, extra) {
     Object.assign(it, extra);
   items.push(it);
 }
+function disposeTransientObjects(objects) {
+  const geometries = /* @__PURE__ */ new Set(), materials = /* @__PURE__ */ new Set(), textures = /* @__PURE__ */ new Set();
+  const visit = (root, add) => root.traverse((o) => {
+    if (o.geometry)
+      geometries[add ? "add" : "delete"](o.geometry);
+    for (const m of Array.isArray(o.material) ? o.material : [o.material])
+      if (m) {
+        materials[add ? "add" : "delete"](m);
+        for (const value of Object.values(m))
+          if (value && value.isTexture)
+            textures[add ? "add" : "delete"](value);
+      }
+  });
+  for (const root of objects)
+    if (root) {
+      visit(root, true);
+      root.removeFromParent();
+    }
+  visit(scene, false);
+  for (const t2 of [scene.background, scene.environment])
+    if (t2 && t2.isTexture)
+      textures.delete(t2);
+  geometries.forEach((g) => g.dispose());
+  materials.forEach((m) => m.dispose());
+  textures.forEach((t2) => t2.dispose());
+}
 function buildItems() {
-  items.forEach((it) => scene.remove(it.mesh));
+  disposeTransientObjects(items.map((it) => it.mesh));
   items = [];
   const boostSet = /* @__PURE__ */ new Set();
   for (let i = 45; i < M - 12; i += 92) {
@@ -31457,7 +31483,7 @@ function enterBonus() {
   comboT = 0;
   savedSky = scene.background;
   scene.background = skyBonus;
-  items.forEach((it) => scene.remove(it.mesh));
+  disposeTransientObjects(items.map((it) => it.mesh));
   items = [];
   for (let i = 6; i < M - 4; i += 5) {
     for (let c = -2; c <= 2; c++)
@@ -31553,14 +31579,9 @@ var selNick = (() => {
   }
 })();
 function spawnRacers() {
-  if (player)
-    scene.remove(player.mesh);
-  rivals.forEach((r) => scene.remove(r.mesh));
+  disposeTransientObjects([player?.mesh, p2?.mesh, ...rivals.map((r) => r.mesh)]);
   rivals = [];
-  if (p2) {
-    scene.remove(p2.mesh);
-    p2 = null;
-  }
+  p2 = null;
   player = {
     mesh: makeKart(selModel, playerColorHex()),
     h: 0,
@@ -32318,7 +32339,7 @@ el("achClose").onclick = closeAchPanel;
 var showcase = null;
 function buildShowcase() {
   if (showcase)
-    scene.remove(showcase);
+    disposeTransientObjects([showcase]);
   const ch = playerColorHex();
   showcase = MODELS[selModel].build(ch);
   addHeroPolish(showcase, ch);
@@ -32360,15 +32381,12 @@ function showMenu() {
   coop = false;
   document.body.classList.remove("coop");
   if (p2) {
-    scene.remove(p2.mesh);
+    disposeTransientObjects([p2.mesh]);
     p2 = null;
   }
   resize();
-  if (player) {
-    scene.remove(player.mesh);
-    player = null;
-  }
-  rivals.forEach((r) => scene.remove(r.mesh));
+  disposeTransientObjects([player?.mesh, ...rivals.map((r) => r.mesh)]);
+  player = null;
   rivals = [];
   buildShowcase();
 }
@@ -32391,7 +32409,7 @@ function startRace() {
   document.body.classList.toggle("coop", coop);
   setDrivingControls(true);
   if (showcase) {
-    scene.remove(showcase);
+    disposeTransientObjects([showcase]);
     showcase = null;
   }
   buildItems();
@@ -33388,6 +33406,16 @@ window.__\u043C\u043A\u0418\u0433\u0440\u0430 = {
     scene.remove(g);
   }
 };
+function resetFocusInput() {
+  for (const k of Object.keys(keys))
+    keys[k] = false;
+  document.querySelectorAll(".tc.down").forEach((e) => e.classList.remove("down"));
+}
+addEventListener("blur", resetFocusInput);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden)
+    resetFocusInput();
+});
 window.__dbg = {
   get audio() {
     return Sound.status();

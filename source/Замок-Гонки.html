@@ -2945,8 +2945,24 @@ function makePortalBonus(){return makePortalColored(0xffd34d,0xffe9a0,0xffcf3a);
 function placePortalTyped(maker,type,i,lat,extra){const p=pts[i].clone();if(lat)p.addScaledVector(sideAt(i),lat);const mesh=maker();mesh.position.copy(p);mesh.position.y+=elev(i/M);mesh.rotation.y=Math.atan2(tans[i].x,tans[i].z);
   scene.add(mesh);const it={type,mesh,r:2.0,cd:0};if(extra)Object.assign(it,extra);items.push(it);}
 
+// Удалённые модели больше не занимают видеопамять. Общие ресурсы живой сцены сохраняем.
+function disposeTransientObjects(objects){
+  const geometries=new Set(),materials=new Set(),textures=new Set();
+  const visit=(root,add)=>root.traverse(o=>{
+    if(o.geometry) geometries[add?'add':'delete'](o.geometry);
+    for(const m of (Array.isArray(o.material)?o.material:[o.material])) if(m){
+      materials[add?'add':'delete'](m);
+      for(const value of Object.values(m)) if(value&&value.isTexture) textures[add?'add':'delete'](value);
+    }
+  });
+  for(const root of objects) if(root){visit(root,true);root.removeFromParent();}
+  visit(scene,false);
+  for(const t of [scene.background,scene.environment]) if(t&&t.isTexture) textures.delete(t);
+  geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());
+}
+
 function buildItems(){
-  items.forEach(it=>scene.remove(it.mesh)); items=[];
+  disposeTransientObjects(items.map(it=>it.mesh)); items=[];
   const boostSet=new Set();
   for(let i=45;i<M-12;i+=92){ placeIdx('boost',i,0); boostSet.add(i); }
   for(let i=120;i<M-12;i+=170){ placeIdx('jump',i,(Math.random()*2-1)*2); }
@@ -2995,7 +3011,7 @@ function enterBonus(){
   state='bonus'; Sound.sewer(false); bonusT=20.05; teleCd=99;
   bonusStartCoins=player.coins; bonusLead=-999; rivals.forEach(r=>r.coins=0); combo=0; comboT=0;
   savedSky=scene.background; scene.background=skyBonus;
-  items.forEach(it=>scene.remove(it.mesh)); items=[];
+  disposeTransientObjects(items.map(it=>it.mesh)); items=[];
   for(let i=6;i<M-4;i+=5){ for(let c=-2;c<=2;c++) placeIdx('coin', i, c*1.8); }
   [0.25,0.55,0.85].forEach(fr=>placeIdx('magnet',Math.floor(M*fr),0));
   player.hitCd=0.5; player.speed=Math.min(player.speed,22); player.skid=0; player.poop=0; player.freeze=0;
@@ -3050,8 +3066,7 @@ const nickFirstModel=nick=>MODEL_IDX((nick.models&&nick.models[0])||'robot');
 const nickRandModel=nick=>MODEL_IDX(nick.models[Math.floor(Math.random()*nick.models.length)]);
 let selNick=(()=>{try{const n=localStorage.getItem('castle_kart_nick')||'';return NICKPOOL.some(p=>p.n===n)?n:'';}catch(e){return '';}})();
 function spawnRacers(){
-  if(player) scene.remove(player.mesh); rivals.forEach(r=>scene.remove(r.mesh)); rivals=[];
-  if(p2){ scene.remove(p2.mesh); p2=null; }
+  disposeTransientObjects([player?.mesh,p2?.mesh,...rivals.map(r=>r.mesh)]);rivals=[];p2=null;
   player={mesh:makeKart(selModel,playerColorHex()),h:0,speed:0,x:0,z:0,coins:0,lap:0,prevU:0,
           air:0,skid:0,poop:0,power:0,magnet:0,hitCd:0,freeze:0,dist:0,u:0,score:0,bumpCd:0,
           lives:(DIFFS[diff].lives||null),name:'🧹 '+(selNick||'ТЫ'),
@@ -3381,13 +3396,13 @@ el('again').onclick=startRace; el('toMenu').onclick=showMenu;
 el('achBtn').onclick=openAchPanel; el('achClose').onclick=closeAchPanel;
 
 let showcase=null;
-function buildShowcase(){if(showcase)scene.remove(showcase);const ch=playerColorHex();showcase=MODELS[selModel].build(ch);addHeroPolish(showcase,ch);addDriver(showcase,MODELS[selModel].seat||0.7);addCord(showcase);toonify(showcase);if(ch===GOLD_HEX)goldifyKart(showcase);holidays.skin(showcase,MODELS[selModel].id);showcase.scale.setScalar(1.55);showcase.position.set(pts[0].x,0.08,pts[0].z-5);scene.add(showcase);if(outlinePass)outlinePass.selectedObjects=[showcase];}
+function buildShowcase(){if(showcase)disposeTransientObjects([showcase]);const ch=playerColorHex();showcase=MODELS[selModel].build(ch);addHeroPolish(showcase,ch);addDriver(showcase,MODELS[selModel].seat||0.7);addCord(showcase);toonify(showcase);if(ch===GOLD_HEX)goldifyKart(showcase);holidays.skin(showcase,MODELS[selModel].id);showcase.scale.setScalar(1.55);showcase.position.set(pts[0].x,0.08,pts[0].z-5);scene.add(showcase);if(outlinePass)outlinePass.selectedObjects=[showcase];}
 function showMenu(){state='menu';Sound.sewer(false);el('menu').classList.remove('hidden');el('finish').classList.add('hidden');el('hud').classList.add('hidden');countEl.classList.add('hidden');warnEl.style.display='none';Sound.stopMusic();hideExtras();try{refreshGoldSwatch();}catch(e){}try{refreshLocs();}catch(e){}
   setDrivingControls(false); combo=0; comboT=0; comboEl.classList.remove('show'); el('bonusUI').classList.add('hidden');
   coop=false; document.body.classList.remove('coop');        // 👥 из меню всегда обычный режим
-  if(p2){scene.remove(p2.mesh);p2=null;}
+  if(p2){disposeTransientObjects([p2.mesh]);p2=null;}
   resize();                                                  // вернуть полноэкранную камеру после сплита
-  if(player){scene.remove(player.mesh);player=null;}rivals.forEach(r=>scene.remove(r.mesh));rivals=[];buildShowcase();}
+  disposeTransientObjects([player?.mesh,...rivals.map(r=>r.mesh)]);player=null;rivals=[];buildShowcase();}
 
 function startRace(){
   camera.clearViewOffset();camera2.clearViewOffset();
@@ -3400,7 +3415,7 @@ function startRace(){
   el('menu').classList.add('hidden');el('finish').classList.add('hidden');el('hud').classList.remove('hidden');
   document.body.classList.toggle('coop',coop);                 // 👥 сплит-экран и два пада
   setDrivingControls(true);
-  if(showcase){scene.remove(showcase);showcase=null;}
+  if(showcase){disposeTransientObjects([showcase]);showcase=null;}
   buildItems();spawnRacers();
   // достижения: запомнить выбор пылесоса/цвета/мира + сброс счётчиков (жизни, аварии)
   raceLivesLost=0; raceHits=0;
@@ -3819,6 +3834,14 @@ window.__мкИгра = {
   убрать(g) { scene.remove(g); },
 };
 
+
+// Отпускаем управление, если браузер не прислал keyup/pointerup при уходе из игры.
+function resetFocusInput(){
+  for (const k of Object.keys(keys)) keys[k] = false;
+  document.querySelectorAll('.tc.down').forEach(e=>e.classList.remove('down'));
+}
+addEventListener('blur',resetFocusInput);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetFocusInput();});
 window.__dbg={
   get audio(){return Sound.status();},
   hitAnimal(kind,w=1){const P=w===2?p2:player,it=items.find(i=>i.sound===kind&&i.r>0);if(!P||!it)return false;P.power=0;P.hitCd=0;P.x=it.mesh.position.x;P.z=it.mesh.position.z;if(w===2)updateItemsP2(0);else updateItems(0);return true;},
