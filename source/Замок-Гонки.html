@@ -199,6 +199,7 @@ body.driving:after{content:'';position:fixed;inset:0;pointer-events:none;z-index
 @media(max-width:900px){#menu{overflow-y:auto;padding:0;background:linear-gradient(180deg,#102b3d22 0px,#102b3d99 240px,#091d2f 360px);touch-action:pan-y}.menu-brand{position:relative;top:auto;left:auto;padding:25px 22px 12px;width:100%;height:255px}.menu-brand h1{font-size:52px;letter-spacing:-3px}.menu-brand p{font-size:12px;margin-top:16px}.world-count{font-size:9px}.garage{position:relative;top:auto;right:auto;bottom:auto;width:calc(100% - 20px);margin:0 10px 25px;padding:18px;overflow:visible;border-radius:20px}.garage .sub{font-size:11px}#menu #cards{display:grid;max-width:none;min-height:0;padding:0;overflow:visible;grid-template-columns:repeat(4,minmax(0,1fr))}#menu .card{min-width:0;min-height:64px;width:auto}.menu-actions{position:relative}.garage-heading{font-size:11px}.chip{font-size:12px}.garage .pick-title{margin-top:17px}}
 @media(prefers-reduced-motion:reduce){.menu-brand h1{transform:none}}
 
+#garageBtn{margin:12px 0;padding:12px 18px;font-size:15px;min-height:44px;background:linear-gradient(135deg,#83dcff,#a5f2c0);color:#142637;box-shadow:none;border:0;border-radius:13px}#upgradeShop{margin:8px 0 20px;padding:18px;border:1px solid #93d4e577;border-radius:18px;background:#102239ed;color:#eef6ff;text-align:left}#upgradeShop[hidden]{display:none}#upgradeShop p{font-size:12px;line-height:1.5;color:#bacce0;margin:10px 0}.upgradeHeading{display:flex;justify-content:space-between;align-items:center;gap:12px}.upgradeHeading small{letter-spacing:2px;color:#8ce5cd;font-size:10px}.upgradeHeading h2{margin:5px 0;font-size:20px}.upgradeHeading>b{white-space:nowrap;color:#ffe090;font-size:18px}.upgradeRow{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;padding:14px 0;border-top:1px solid #ffffff22}.upgradeRow b{font-size:15px}.upgradeRow small{display:block;color:#9eb9ce;font-size:11px;margin:6px 0}.upgradeValue{font-size:13px;color:#b5edfd}.upgradeRow button{min-width:126px;min-height:44px;padding:10px 12px;font-size:13px;border:0;border-radius:11px;background:#d3f577;color:#152f2b;box-shadow:none;margin:0}.upgradeRow button:disabled{background:#304151;color:#a6b4c3;cursor:default}#upgradeStatus{min-height:18px;color:#ffe090!important}@media(max-width:550px){#upgradeShop{padding:12px;margin-left:22px}.upgradeHeading{align-items:flex-start}.upgradeHeading h2{font-size:17px}.upgradeRow{gap:7px}.upgradeRow button{min-width:108px;padding:8px;font-size:12px}}
 </style>
 <style data-compact-notices>
 /* Сообщения о находках и событиях оставляют центр игры свободным. */
@@ -303,12 +304,12 @@ body .wowPop { font-size:15px; }
   <div class="menu-brand"><div class="edition">ГРАН-ПРИ МАРКА</div><h1>МАРК<span>КАРТ</span></h1><p>Большая гонка маленьких пылесосов</p><div class="world-count">18 МИРОВ <i>✦</i> 20 ПЫЛЕСОСОВ</div></div>
   <div class="garage"><div class="garage-heading"><span>ТВОЙ ГАРАЖ</span><button id="qualityBtn" type="button">✦ Графика: Кино</button></div>
   <div class="sub">
-    Гоняй по замку, собирай 🪙 <b>золотые монетки</b>, объезжай 🛡️ рыцарей, 🏺 вазы и 🐱 котов
-    (у них <b>красное кольцо «опасно»</b>). Лови 🚀 ускорители и 🟥 трамплины. <b>3 круга</b> — кто первый, тот чемпион! 🏆<br>
+    Гоняй по замку, собирай 🪙 <b>золотые монетки и покупай улучшения для пылесоса</b>, объезжай 🛡️ рыцарей, 🏺 вазы и 🐱 котов
+    (у них <b>красное кольцо «опасно»</b>). Лови 🔵 ускорители и 🟡 трамплины. <b>3 круга</b> — кто первый, тот чемпион! 🏆<br>
     ⬅️➡️ руль · ⬆️ газ · ⬇️ тормоз · на телефоне — большие кнопки снизу · с трассы не вылетишь — есть бортики.
   </div>
   <div class="pick-title">Выбери свой пылесос:</div>
-  <div id="cards"></div>
+  <div id="cards"></div><button id="garageBtn" type="button" aria-expanded="false" aria-controls="upgradeShop">🔧 Улучшения</button><section id="upgradeShop" hidden><div class="upgradeHeading"><div><small>МАСТЕРСКАЯ</small><h2 id="upgradeModel"></h2></div><b id="garageWallet"></b></div><p>Улучшения сохраняются только для выбранного пылесоса. Монеты поступают в общий кошелёк после гонки или возвращения в меню.</p><div id="upgradeRows"></div><p id="upgradeStatus" role="status"></p></section>
   <div class="pick-title">Цвет:</div>
   <div id="colors"></div>
   <div class="pick-title">Твой ник:</div>
@@ -2273,7 +2274,7 @@ const DIFFS=[
   {name:'Лёгкая прогулка',base:15,gap:120,poopStep:125,portalCount:3,noHazard:true,tip:'Чуть больше препятствий. Соперники едут быстрее.'},
   {name:'Гонщик',base:21,gap:80,poopStep:90,portalCount:4,tip:'Препятствия, какашки и порталы — всё в меру.'},
   {name:'Какашка Шторм',base:27,gap:55,poopStep:23,portalCount:6,poopStorm:true,tip:'Много препятствий и настоящий какашечный шторм!'},
-  {name:'Легенда Замка',base:32,gap:34,poopStep:16,portalCount:9,lives:5,poopStorm:true,tip:'Всего много: препятствия, какашки, порталы. У каждого игрока только 5 жизней!'}
+  {name:'Легенда Замка',base:32,gap:34,poopStep:16,portalCount:9,lives:5,poopStorm:true,tip:'Всего много: препятствия, какашки, порталы. У каждого игрока 5 жизней. Сердечко восстанавливает одну, максимум — пять!'}
 ];
 
 function addHeroPolish(group,colorHex){
@@ -2879,11 +2880,14 @@ function makeMagnet(){const g=new THREE.Group();const red=plastic(0xe23b3b),grey
     const tip=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.19,0.25,14),grey);tip.position.set(x,0.4,0);g.add(tip);});
   const glow=new THREE.Mesh(new THREE.TorusGeometry(0.75,0.05,10,28),emissive(0x35e0ff,1.3));glow.rotation.x=Math.PI/2;glow.position.y=0.25;g.add(glow);
   return g;}
+function makeHeart(){const g=new THREE.Group(),shape=new THREE.Shape();shape.moveTo(0,.2);shape.bezierCurveTo(-.55,.9,-1.05,.08,0,-.7);shape.bezierCurveTo(1.05,.08,.55,.9,0,.2);const heart=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.2,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.08,bevelThickness:.06,curveSegments:18}),plastic(0xff557c));heart.position.set(0,1.35,-.1);heart.castShadow=true;g.add(heart);const ring=new THREE.Mesh(new THREE.TorusGeometry(.78,.045,8,32),emissive(0x7affbb,1.2));ring.rotation.x=-Math.PI/2;ring.position.y=.2;g.add(ring);return g;}
+function placeHealingHearts(){if(!DIFFS[diff].lives)return;for(const fraction of [.2,.53,.82]){let placed=false;for(let step=0;step<=8&&!placed;step++){for(const sign of step===0?[1]:[-1,1]){const i=Math.max(15,Math.min(M-15,Math.round(M*fraction)+sign*step*6));for(const lane of [0,-3,3]){const p=pts[i].clone().addScaledVector(sideAt(i),lane);const clear=items.every(it=>['coin','boost','jump','battery','magnet'].includes(it.type)||Math.hypot(p.x-it.mesh.position.x,p.z-it.mesh.position.z)>it.r+2.5);if(clear){placeIdx('heart',i,lane);placed=true;break;}}if(placed)break;}}}}
+function healFromHeart(P,it){const max=DIFFS[diff].lives;if(!max||P.lives==null||P.lives<=0||P.lives>=max||it.r<=0)return false;P.lives=Math.min(max,P.lives+1);scene.remove(it.mesh);it.r=0;Sound.coin();if(coop)coopHud();else if(P.main)el('lives').textContent=P.lives;if(P.main&&!coop)popWow('❤️ +1 жизнь',50,24,'#8effc1');return true;}
 function placeAt(type,pos,a){
   let mesh,r=1.3;
   if(type==='coin'){mesh=holidays.wrapPickup(makeCoin(),'race');mesh.position.set(pos.x,pos.y+0.9,pos.z);r=1.4;}
   else{ mesh = type==='armor'?makeArmor():type==='vase'?makeVase():type==='cat'?makeCat():
-              type==='boost'?makeBoost():type==='jump'?makeJump():type==='oil'?makeOil():type==='poop'?makePoop():type==='battery'?makeBattery():type==='magnet'?makeMagnet():makeHole();
+              type==='boost'?makeBoost():type==='jump'?makeJump():type==='oil'?makeOil():type==='poop'?makePoop():type==='battery'?makeBattery():type==='magnet'?makeMagnet():type==='heart'?makeHeart():makeHole();
     mesh.position.copy(pos); mesh.rotation.y=a||0;
     r = type==='boost'?1.9: type==='jump'?1.7: type==='oil'?2.0: type==='hole'?1.8: type==='poop'?1.3: type==='magnet'?1.5: 1.4;
   }
@@ -2994,6 +2998,7 @@ function buildItems(){
     if(kind==='obstacle') placeObstacle(pool[(Math.random()*pool.length)|0], idx, lat);
     else placeIdx(kind, idx, lat);
   }
+  placeHealingHearts();
 }
 let teleCd=0;
 function teleport(){
@@ -3070,14 +3075,14 @@ function spawnRacers(){
   player={mesh:makeKart(selModel,playerColorHex()),h:0,speed:0,x:0,z:0,coins:0,lap:0,prevU:0,
           air:0,skid:0,poop:0,power:0,magnet:0,hitCd:0,freeze:0,dist:0,u:0,score:0,bumpCd:0,
           lives:(DIFFS[diff].lives||null),name:'🧹 '+(selNick||'ТЫ'),
-          main:true,K:KEYS1,model:selModel};
+          main:true,K:KEYS1,model:selModel,tuning:garageStats(selModel)};
   // 👥 ВДВОЁМ: вместо ботов — живой второй игрок на другом пылесосе и другого цвета
   if(coop){
     const m2=(selModel+1)%MODELS.length;
     let c2=(selColor+3)%COLORS.length; if(!goldSelected&&c2===selColor)c2=(c2+1)%COLORS.length;
     p2={mesh:makeKart(m2,COLORS[c2].h),h:0,speed:0,x:0,z:0,coins:0,lap:0,prevU:0,
         air:0,skid:0,poop:0,power:0,magnet:0,hitCd:0,freeze:0,dist:0,u:0,score:0,bumpCd:0,
-        lives:(DIFFS[diff].lives||null),name:'🟡 2-й игрок',main:false,K:KEYS2,model:m2};
+        lives:(DIFFS[diff].lives||null),name:'🟡 2-й игрок',main:false,K:KEYS2,model:m2,tuning:garageStats(m2)};
     placeGrid();
     if(outlinePass) outlinePass.selectedObjects=[player.mesh,p2.mesh];
     return;
@@ -3159,6 +3164,24 @@ function defaultAchStats(){return{cats:0,rats:0,poops:0,obstacles:0,holes:0,oils
 const ACH_KEY='castle_kart_ach_v1';
 let achStats=(()=>{try{return Object.assign(defaultAchStats(),JSON.parse(localStorage.getItem(ACH_KEY)||'{}'));}catch(e){return defaultAchStats();}})();
 function saveAchStats(){try{localStorage.setItem(ACH_KEY,JSON.stringify(achStats));}catch(e){}}
+// A separate wallet keeps spending independent from achievement totals.
+const GARAGE_KEY='castle_kart_garage_v1',UPGRADE_COSTS=[50,100,175];
+const UPGRADE_DEFS={speed:{name:'🚀 Мотор',label:level=>'Скорость +'+(level*6)+'%',hint:'+6% к скорости за уровень'},battery:{name:'🔋 Супербатарейка',label:level=>(8+level*2)+' секунд',hint:'+2 секунды радужной силы за уровень'},magnet:{name:'🧲 Магнит',label:level=>'Радиус '+(26+level*5),hint:'+5 к радиусу притяжения за уровень'}};
+const safeCoins=n=>Math.min(1e9,Math.max(0,Math.floor(Number(n)||0)));
+function normalizeGarage(raw={}){const data={wallet:safeCoins(raw.wallet),earned:safeCoins(raw.earned),upgrades:{}};for(const m of MODELS){const levels=raw.upgrades?.[m.id]||{};data.upgrades[m.id]={};for(const id of Object.keys(UPGRADE_DEFS))data.upgrades[m.id][id]=Math.min(3,safeCoins(levels[id]));}return data;}
+let garageDirty=false,garage=(()=>{try{const saved=localStorage.getItem(GARAGE_KEY);if(saved!==null)return normalizeGarage(JSON.parse(saved));}catch{}const legacy=safeCoins(achStats.coinsTotal);return normalizeGarage({wallet:legacy,earned:legacy});})();
+function persistGarage(value){try{localStorage.setItem(GARAGE_KEY,JSON.stringify(value));return true;}catch{return false;}}
+garageDirty=!persistGarage(garage);
+function syncGarage(){if(garageDirty){garageDirty=!persistGarage(garage);return;}try{const value=localStorage.getItem(GARAGE_KEY);if(value)garage=normalizeGarage(JSON.parse(value));}catch{}}
+function garageStats(model){const id=MODELS[model]?.id||MODELS[0].id,level=garage.upgrades[id]||{speed:0,battery:0,magnet:0};return {speedMultiplier:1+level.speed*.06,batterySeconds:8+level.battery*2,magnetRadius:26+level.magnet*5};}
+function kartUpgradeStats(P){return P.tuning||garageStats(P.model??selModel);}
+let raceWalletSettled=true;
+function settleRaceWallet(){if(raceWalletSettled||!player)return 0;raceWalletSettled=true;syncGarage();const amount=safeCoins(player.coins)+safeCoins(coop&&p2?p2.coins:0);garage.wallet=safeCoins(garage.wallet+amount);garage.earned=safeCoins(garage.earned+amount);garageDirty=!persistGarage(garage);renderGarage();return amount;}
+function buyUpgrade(id){if(state!=='menu'||!UPGRADE_DEFS[id])return false;syncGarage();const model=MODELS[selModel].id,level=garage.upgrades[model][id],cost=UPGRADE_COSTS[level];if(level>=3||garage.wallet<cost||garageDirty){renderGarage();return false;}const next=normalizeGarage(garage);next.wallet-=cost;next.upgrades[model][id]++;if(!persistGarage(next)){el('upgradeStatus').textContent='Не удалось сохранить покупку. Монеты не потрачены.';return false;}garage=next;renderGarage();el('upgradeStatus').textContent=UPGRADE_DEFS[id].name+' улучшен! Изменение действует со следующего старта.';return true;}
+function renderGarage(){if(!el('upgradeRows'))return;el('garageBtn').textContent='🔧 Улучшения · 🪙 '+garage.wallet;el('upgradeModel').textContent=MODELS[selModel].name;el('garageWallet').textContent='🪙 '+garage.wallet;el('upgradeRows').replaceChildren();for(const [id,def] of Object.entries(UPGRADE_DEFS)){const level=garage.upgrades[MODELS[selModel].id][id],row=document.createElement('div');row.className='upgradeRow';row.innerHTML='<div><b></b><small></small><div class="upgradeValue"></div></div><button type="button"></button>';row.querySelector('b').textContent=def.name;row.querySelector('small').textContent='Уровень '+level+'/3 · '+def.hint;row.querySelector('.upgradeValue').textContent=def.label(level)+(level<3?' → '+def.label(level+1):' · максимум');const button=row.querySelector('button');button.dataset.upgrade=id;button.disabled=level>=3||garage.wallet<UPGRADE_COSTS[level]||garageDirty;button.textContent=level>=3?'Улучшено':garage.wallet<UPGRADE_COSTS[level]?'Нужно '+UPGRADE_COSTS[level]+' 🪙':'Купить · '+UPGRADE_COSTS[level]+' 🪙';button.onclick=()=>buyUpgrade(id);el('upgradeRows').append(row);}el('upgradeStatus').textContent=garageDirty?'Кошелёк пока не удалось сохранить. Покупки временно недоступны.':'Цены уровней: 50, 100 и 175 монет. Монеты из прежней статистики уже учтены.';}
+el('garageBtn').onclick=()=>{syncGarage();renderGarage();el('upgradeShop').hidden=!el('upgradeShop').hidden;el('garageBtn').setAttribute('aria-expanded',String(!el('upgradeShop').hidden));};
+addEventListener('storage',e=>{if(e.key===GARAGE_KEY&&state==='menu'){syncGarage();renderGarage();}});
+
 function achAddUniq(arr,v){if(!arr.includes(v))arr.push(v);}
 const ACHIEVEMENTS=[
   {id:'meow',icon:'🐱',name:'Мяу',desc:'Сбей кота 30 раз',goal:30,cur:s=>s.cats},
@@ -3396,8 +3419,8 @@ el('again').onclick=startRace; el('toMenu').onclick=showMenu;
 el('achBtn').onclick=openAchPanel; el('achClose').onclick=closeAchPanel;
 
 let showcase=null;
-function buildShowcase(){if(showcase)disposeTransientObjects([showcase]);const ch=playerColorHex();showcase=MODELS[selModel].build(ch);addHeroPolish(showcase,ch);addDriver(showcase,MODELS[selModel].seat||0.7);addCord(showcase);toonify(showcase);if(ch===GOLD_HEX)goldifyKart(showcase);holidays.skin(showcase,MODELS[selModel].id);showcase.scale.setScalar(1.55);showcase.position.set(pts[0].x,0.08,pts[0].z-5);scene.add(showcase);if(outlinePass)outlinePass.selectedObjects=[showcase];}
-function showMenu(){state='menu';Sound.sewer(false);el('menu').classList.remove('hidden');el('finish').classList.add('hidden');el('hud').classList.add('hidden');countEl.classList.add('hidden');warnEl.style.display='none';Sound.stopMusic();hideExtras();try{refreshGoldSwatch();}catch(e){}try{refreshLocs();}catch(e){}
+function buildShowcase(){renderGarage();if(showcase)disposeTransientObjects([showcase]);const ch=playerColorHex();showcase=MODELS[selModel].build(ch);addHeroPolish(showcase,ch);addDriver(showcase,MODELS[selModel].seat||0.7);addCord(showcase);toonify(showcase);if(ch===GOLD_HEX)goldifyKart(showcase);holidays.skin(showcase,MODELS[selModel].id);showcase.scale.setScalar(1.55);showcase.position.set(pts[0].x,0.08,pts[0].z-5);scene.add(showcase);if(outlinePass)outlinePass.selectedObjects=[showcase];}
+function showMenu(){settleRaceWallet();state='menu';syncGarage();renderGarage();Sound.sewer(false);el('menu').classList.remove('hidden');el('finish').classList.add('hidden');el('hud').classList.add('hidden');countEl.classList.add('hidden');warnEl.style.display='none';Sound.stopMusic();hideExtras();try{refreshGoldSwatch();}catch(e){}try{refreshLocs();}catch(e){}
   setDrivingControls(false); combo=0; comboT=0; comboEl.classList.remove('show'); el('bonusUI').classList.add('hidden');
   coop=false; document.body.classList.remove('coop');        // 👥 из меню всегда обычный режим
   if(p2){disposeTransientObjects([p2.mesh]);p2=null;}
@@ -3405,6 +3428,7 @@ function showMenu(){state='menu';Sound.sewer(false);el('menu').classList.remove(
   disposeTransientObjects([player?.mesh,...rivals.map(r=>r.mesh)]);player=null;rivals=[];buildShowcase();}
 
 function startRace(){
+  settleRaceWallet();syncGarage();raceWalletSettled=false;
   camera.clearViewOffset();camera2.clearViewOffset();
   Sound.ensure();
   // на телефоне — развернуть игру на весь экран (прячет полоски браузера)
@@ -3429,6 +3453,7 @@ function startRace(){
   wowBurst('ТУРБО-СТАРТ!','Собирай пылемонетки');
 }
 function finishRace(crashed){
+  if(state==='finish')return;const banked=settleRaceWallet();
   state='finish';Sound.sewer(false);el('hud').classList.add('hidden');warnEl.style.display='none';speedfxEl.style.opacity=0;
   setDrivingControls(false);
   const b=[{name:player.name,score:player.score,me:true},...rivals.map(r=>({name:r.name+(r.dead?' 💀':''),score:(r.dead?-999:r.score)}))].sort((a,c)=>c.score-a.score);
@@ -3450,6 +3475,7 @@ function finishRace(crashed){
   }
   checkAchievements();saveAchStats();
   el('finishMsg').innerHTML=crashed?`Ты разбился на супер-сложном! Собрал <b>${player.coins}</b> 🪙. Попробуй ещё!`:`Собрал <b>${player.coins}</b> монеток 🪙 · 🏆 Рекорд: <b>${record}</b>`;
+  el('finishMsg').innerHTML+='<br>В кошелёк: +'+banked+' 🪙 · всего '+garage.wallet+' 🪙';
   el('finish').classList.remove('hidden');
   if(crashed){ screenShake(420); wowBurst('БУМ!','Попробуй ещё раз!'); }
   else if(place===1){ screenShake(360); wowBurst('🏆 ТЫ ПОБЕДИЛ!','Пылесосный чемпион!'); megaConfetti(70); }
@@ -3516,8 +3542,8 @@ function updatePlayer(dt){ updateKart(player,dt); if(coop&&p2) updateKart(p2,dt)
 function updateKart(P,dt){
   const K=P.K||KEYS1;
   const PL=P.main?powerLight:p2Light, AU=P.main?aura:p2Aura;
-  let target=22;
-  if(keys[K.up])target=38; else if(keys[K.down])target=9;
+  const tuning=kartUpgradeStats(P);let target=22*tuning.speedMultiplier;
+  if(keys[K.up])target=38*tuning.speedMultiplier; else if(keys[K.down])target=9;
   if(P.skid>0){P.skid-=dt; target=Math.min(target,15);}
   if(P.poop>0){P.poop-=dt; target=Math.min(target,16);}
   if(P.freeze>0){P.freeze-=dt; target=0;}
@@ -3682,17 +3708,18 @@ function kartCollisions(dt){const P=player;
   }
 }
 
-function updateItems(dt){const P=player; if(teleCd>0)teleCd-=dt;
+function updateItems(dt){const P=player,magnetRadius=kartUpgradeStats(player).magnetRadius; if(teleCd>0)teleCd-=dt;
   for(const it of items){ if(it.cd>0)it.cd-=dt;
     if(it.type==='coin')it.mesh.position.y=(it.baseY||0.9)+Math.sin(t*4+it.mesh.position.x)*0.12;
-    if(it.type==='coin' && P.magnet>0){ const dx=P.x-it.mesh.position.x, dz=P.z-it.mesh.position.z, dd=Math.hypot(dx,dz)||1; if(dd<26){ const step=Math.min(dd,(8+(1-dd/26)*34)*dt); it.mesh.position.x+=dx/dd*step; it.mesh.position.z+=dz/dd*step; } }
-    if(it.type==='battery'||it.type==='magnet')it.mesh.rotation.y+=dt*2;
+    if(it.type==='coin' && P.magnet>0){ const dx=P.x-it.mesh.position.x, dz=P.z-it.mesh.position.z, dd=Math.hypot(dx,dz)||1; if(dd<magnetRadius){ const step=Math.min(dd,(8+(1-dd/magnetRadius)*34)*dt); it.mesh.position.x+=dx/dd*step; it.mesh.position.z+=dz/dd*step; } }
+    if(it.type==='battery'||it.type==='magnet'||it.type==='heart')it.mesh.rotation.y+=dt*2;if(it.type==='heart')it.mesh.position.y=it.baseY+Math.sin(t*3)*.14;
     if(it.mesh.userData&&it.mesh.userData.swirl){it.mesh.userData.swirl[0].rotation.z+=dt*3;it.mesh.userData.swirl[1].rotation.z-=dt*1.5;}
     if(it.r<=0)continue;
     const dx=it.mesh.position.x-P.x,dz=it.mesh.position.z-P.z,d=Math.hypot(dx,dz);
     if(d<it.r+0.9){
       if(it.type==='coin'){scene.remove(it.mesh);it.r=0;P.coins++;Sound.coin();coinCombo();popWow(combo>=4?`+1 🪙 x${combo}`:'+1 🪙',60+Math.random()*24,22+Math.random()*26,combo>=4?'#7CFC9B':'#ffd34d');}
-      else if(it.type==='battery'){scene.remove(it.mesh);it.r=0;P.power=8;Sound.boost();screenShake(240);flashEl.animate([{opacity:.5},{opacity:0}],{duration:450});if(typeof popWow==='function')popWow('🔋 РАДУГА-СИЛА!',50,18);megaConfetti(12);achBump('batteries');}
+      else if(it.type==='heart'){healFromHeart(P,it);}
+      else if(it.type==='battery'){scene.remove(it.mesh);it.r=0;P.power=kartUpgradeStats(P).batterySeconds;Sound.boost();screenShake(240);flashEl.animate([{opacity:.5},{opacity:0}],{duration:450});if(typeof popWow==='function')popWow('🔋 РАДУГА-СИЛА!',50,18);megaConfetti(12);achBump('batteries');}
       else if(it.type==='magnet'){scene.remove(it.mesh);it.r=0;P.magnet=30;Sound.boost();if(typeof popWow==='function')popWow('🧲 МАГНИТ 30с!',50,18);screenShake(180);achBump('magnets');}
       else if(it.type==='portal'){ if(teleCd<=0){ achBump('portals'); screenShake(300); teleport(); return; } }
       else if(it.type==='portal_start'){ if(teleCd<=0){ screenShake(260); teleportStart(); return; } }
@@ -3714,15 +3741,16 @@ function updateItems(dt){const P=player; if(teleCd>0)teleCd-=dt;
 function teleTo(P,idx){ idx=Math.max(0,Math.min(M,idx|0));
   P.x=pts[idx].x; P.z=pts[idx].z; P.h=Math.atan2(tans[idx].x,tans[idx].z);
   P.prevU=idx/M; P.u=P.prevU; P.hitCd=0.5; P.teleCd=1.5; P.speed=Math.max(P.speed,8); }
-function updateItemsP2(dt){ const P=p2; if(!P)return;
+function updateItemsP2(dt){ const P=p2; if(!P)return;const magnetRadius=kartUpgradeStats(P).magnetRadius;
   if(P.teleCd>0)P.teleCd-=dt;
   for(const it of items){ if(it.cd2>0)it.cd2-=dt; if(it.r<=0)continue;
     if(it.type==='coin' && P.magnet>0){ const dx=P.x-it.mesh.position.x,dz=P.z-it.mesh.position.z,dd=Math.hypot(dx,dz)||1;
-      if(dd<26){const step=Math.min(dd,(8+(1-dd/26)*34)*dt);it.mesh.position.x+=dx/dd*step;it.mesh.position.z+=dz/dd*step;} }
+      if(dd<magnetRadius){const step=Math.min(dd,(8+(1-dd/magnetRadius)*34)*dt);it.mesh.position.x+=dx/dd*step;it.mesh.position.z+=dz/dd*step;} }
     const dx=it.mesh.position.x-P.x, dz=it.mesh.position.z-P.z, d=Math.hypot(dx,dz);
     if(d>=it.r+0.9)continue;
     if(it.type==='coin'){scene.remove(it.mesh);it.r=0;P.coins++;Sound.coin();}
-    else if(it.type==='battery'){scene.remove(it.mesh);it.r=0;P.power=8;Sound.boost();}
+    else if(it.type==='heart'){healFromHeart(P,it);}
+    else if(it.type==='battery'){scene.remove(it.mesh);it.r=0;P.power=kartUpgradeStats(P).batterySeconds;Sound.boost();}
     else if(it.type==='magnet'){scene.remove(it.mesh);it.r=0;P.magnet=30;Sound.boost();}
     else if(it.type==='portal'){ if(P.teleCd<=0) teleTo(P, Math.floor(Math.random()*M)); }
     else if(it.type==='portal_start'){ if(P.teleCd<=0) teleTo(P,0); }
@@ -3780,6 +3808,7 @@ function coopHud(){
   if(p2){ el('lap2').textContent=Math.min(Math.max(p2.lap,1),3); el('coin2').textContent=p2.coins;el('life2').textContent=p2.lives==null?'':' · ❤️ '+p2.lives; }
 }
 function coopFinish(win){
+  if(state==='finish')return;const banked=settleRaceWallet();
   state='finish';Sound.sewer(false); setDrivingControls(false);
   document.body.classList.remove('coop');
   const первый=(win===player);
@@ -3788,7 +3817,7 @@ function coopFinish(win){
   el('boardEnd').innerHTML=
     `<tr class="${первый?'me':''}"><td>1</td><td>${первый?'🟢 1-й игрок':'🟡 2-й игрок'}</td></tr>`+
     `<tr class="${первый?'':'me'}"><td>2</td><td>${первый?'🟡 2-й игрок':'🟢 1-й игрок'}</td></tr>`;
-  el('finishMsg').innerHTML=`🟢 1-й собрал <b>${player.coins}</b> 🪙 · 🟡 2-й собрал <b>${p2?p2.coins:0}</b> 🪙`;
+  el('finishMsg').innerHTML=`🟢 1-й собрал <b>${player.coins}</b> 🪙 · 🟡 2-й собрал <b>${p2?p2.coins:0}</b> 🪙<br>В общий кошелёк: +${banked} 🪙 · всего ${garage.wallet} 🪙`;
   el('finish').classList.remove('hidden');
   resize();
   megaConfetti(14); wowBurst(первый?'1-Й ИГРОК!':'2-Й ИГРОК!','Победа!');
