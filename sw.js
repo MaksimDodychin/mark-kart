@@ -1,6 +1,6 @@
-// service worker (версия по содержимому: 5238d65071)
+// service worker (версия по содержимому: 78d9b6414a)
 // страница игры — network-first (всегда свежая при интернете), офлайн — из кэша.
-const CACHE = 'mark-kart-5238d65071';
+const CACHE = 'mark-kart-78d9b6414a';
 const ASSETS = ['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-512-maskable.png','./apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, {cache:'reload'})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
@@ -21,8 +21,8 @@ self.addEventListener('activate', e => {
       for (const w of окна) {
         if (!w.url.startsWith(self.registration.scope)) continue;
         const адрес = new URL(w.url);
-        if (адрес.searchParams.get('v') === '5238d65071') continue;
-        адрес.searchParams.set('v','5238d65071');
+        if (адрес.searchParams.get('v') === '78d9b6414a') continue;
+        адрес.searchParams.set('v','78d9b6414a');
         w.navigate(адрес.href).catch(() => {});
       }
     } catch (_) {}
