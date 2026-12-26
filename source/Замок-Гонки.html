@@ -3211,10 +3211,27 @@ const MODEL_IDX=id=>Math.max(0,MODELS.findIndex(mm=>mm.id===id));
 const nickFirstModel=nick=>MODEL_IDX((nick.models&&nick.models[0])||'robot');
 const nickRandModel=nick=>MODEL_IDX(nick.models[Math.floor(Math.random()*nick.models.length)]);
 let selNick=(()=>{try{const n=localStorage.getItem('castle_kart_nick')||'';return NICKPOOL.some(p=>p.n===n)?n:'';}catch(e){return '';}})();
-// Болельщики всегда справа по направлению гонки, вне срезок.
-const fanSections=[19,261,557].map(i=>({i,position:pts[i].clone().addScaledVector(sideAt(i),15.6)}));
+function terraceEdge(i){
+ const h=hillRoads.find(r=>r.side>0&&i>=r.start&&i<=r.end);
+ if(!h)return pts[i].clone().addScaledVector(sideAt(i),11.2).setY(elev(i/M));
+ const k=(i-h.start)/(h.end-h.start)*90,j=Math.min(89,Math.floor(k)),p=h.points[j].clone().lerp(h.points[j+1],k-j);
+ const dir=h.points[j+1].clone().sub(h.points[j]).setY(0).normalize();
+ return p.addScaledVector(new THREE.Vector3(-dir.z,0,dir.x),6.4);
+}
+const rawEdge=Array.from({length:M},(_,i)=>terraceEdge(i));
+const edge=rawEdge.map((v,i)=>{
+ const p=new THREE.Vector3();
+ for(let j=-4;j<=4;j++)p.addScaledVector(rawEdge[(i+j+M)%M],(5-Math.abs(j))/25);
+ return p;
+});
+const fanSections=edge.map((p,i)=>{
+ const tan=edge[(i+2)%M].clone().sub(edge[(i+M-2)%M]).setY(0).normalize();
+ const side=new THREE.Vector3(-tan.z,0,tan.x);
+ return {i,p,side,position:p.clone().addScaledVector(side,4.5)};
+});
 function blocksFans(p,box){
- return fanSections.some(s=>{
+ return fanSections.some((s,i)=>{
+  if(i%4)return false;
   const dx=p.x-s.position.x,dz=p.z-s.position.z,d=tans[s.i];
   return Math.abs(dx*d.x+dz*d.z)<12&&Math.abs(d.x*dz-d.z*dx)<6.6&&box.max.y>elev(s.i/M)+1;
  });
@@ -3247,6 +3264,19 @@ function spectator(id,color){
   }
   for(let i=0;i<(g.index?g.index.count:a.count);i++)idx.push(offset+(g.index?g.index.getX(i):i));
  });
+ // Для далёких зрителей сводим близкие вершины одного цвета, сохраняя силуэт.
+ const cells=new Map(),vertices=[];
+ for(let i=0;i<pos.length;i+=3){
+  const k=[Math.round(pos[i]*8),Math.round(pos[i+1]*8),Math.round(pos[i+2]*8),rgb[i],rgb[i+1],rgb[i+2]].join(',');
+  if(!cells.has(k))cells.set(k,i/3);
+  vertices.push(cells.get(k));
+ }
+ let count=0;
+ for(let i=0;i<idx.length;i+=3){
+  const a=vertices[idx[i]],b=vertices[idx[i+1]],c=vertices[idx[i+2]];
+  if(a!==b&&b!==c&&c!==a){idx[count++]=a;idx[count++]=b;idx[count++]=c;}
+ }
+ idx.length=count;
  const geo=new THREE.BufferGeometry();
  for(const [key,data] of [['position',pos],['normal',norm],['color',rgb]])geo.setAttribute(key,new THREE.Float32BufferAttribute(data,3));
  geo.setIndex(idx);geo.computeBoundingBox();const b=geo.boundingBox,sz=b.getSize(v);
@@ -3254,58 +3284,106 @@ function spectator(id,color){
  geo.translate(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2);geo.scale(f,f,f);
  return new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true}));
 }
-const grandstand=new THREE.Group(),spectators=[],placards=[];
-let chantDelay=0,chantIndex=0;
-function fillSeats(){
- if(!spectators.length){
-  const models=['robot','retro','upright','shopvac','futuristic','mop'].map((id,i)=>spectator(id,[0xf75342,0x33b8ff,0xffc72b,0x3defa9,0xc479ff,0xfe729a][i]));
-  for(let j=0;j<3;j++){
-   const h=1.98+j*1.82,z=3.04-j*3.1;
-   stageBlock(grandstand,0,h/2-2,z,19,h+4,3.15,0x172b53);
-   stageBlock(grandstand,0,h-.23,z,19.1,.38,3.28,[0xffbc22,0x2488ff,0xed3662][j]);
-   for(let i=0;i<7;i++){
-    const m=models[(i+2*j)%models.length].clone();m.position.set((i-3)*2.59,h,z);
-    spectators.push({m,h});grandstand.add(m);
-   }
-  }
-  for(const x of [-9.33,9.33])stageBlock(grandstand,x,4.6,-4.36,.24,10,.24,0xffc845);
-  stageBlock(grandstand,0,9.95,-3.95,19.6,.33,1.3,0xffb52a);
-  scene.add(grandstand);
+const grandstand=new THREE.Group(),spectators=[],banners=[],placards=[];
+let chantDelay=0,chantIndex=0,fanCall=null;
+function stadium(){
+ // Непрерывная трибуна. Ступени повторяют повороты и профиль трассы.
+ const pos=[],rgb=[],idx=[];
+ function band(a,b,y1,y2,hex){
+  const c=new THREE.Color(hex),start=pos.length/3;
+  fanSections.forEach(({p,side},i)=>{
+   for(const [d,h] of [[a,y1],[b,y2]]){pos.push(p.x+side.x*d,h<0?h:p.y+h,p.z+side.z*d);rgb.push(c.r,c.g,c.b);}
+   const j=start+2*i,k=start+2*((i+1)%M);
+   idx.push(j,j+1,k,k,j+1,k+1);
+  });
  }
- // Центральный плакат закреплён за игроком даже на последнем месте.
+ for(let r=0;r<3;r++){
+  const h=1.95+r*1.72,d=3*r;
+  band(d,d,r?h-1.72:-1,h-.32,0x182855);
+  band(d,d,h-.32,h,[0xffb420,0x2197ff,0xfb3c65][r]);band(d,d+3,h,h,0x324470);
+ }
+ band(9,9,5.39,-1,0x132344);band(9,9,5.39,8.94,0x172749);band(9,9,8.94,9.12,0xffc241);
+ const geo=new THREE.BufferGeometry();geo.setIndex(idx);
+ for(const [key,data] of [['position',pos],['color',rgb]])geo.setAttribute(key,new THREE.Float32BufferAttribute(data,3));
+ geo.computeVertexNormals();grandstand.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide})));
+ const models=['robot','retro','upright','shopvac','futuristic','mop'].map((id,i)=>spectator(id,[0xf75342,0x33b8ff,0xffc72b,0x3defa9,0xc479ff,0xfe729a][i]));
+ // Единый пакет экземпляров каждой модели, ряды распределены по длине дуги.
+ const seats=models.map(()=>[]);
+ for(let r=0;r<3;r++){
+  let gap=0,prev=null,first=null,n=0;
+  for(const s of fanSections){
+   const v=s.p.clone().addScaledVector(s.side,1.5+r*3);v.y+=1.95+r*1.72;
+   if(prev)gap+=v.distanceTo(prev);
+   prev=v;
+   if(first&&(gap<3.12||v.distanceTo(first)<2.78))continue;
+   if(!first)first=v;
+   gap=0;
+   seats[(n++ +r*2)%models.length].push({v,yaw:Math.atan2(-s.side.x,-s.side.z)+.28,phase:r*4+s.i*.93});
+  }
+ }
+ for(const [j,m] of models.entries()){
+  const batch=new THREE.InstancedMesh(m.geometry,m.material,seats[j].length);
+  batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);batch.frustumCulled=false;
+  spectators.push({batch,rows:seats[j]});grandstand.add(batch);
+ }
+ let prev=null;
+ for(const s of fanSections){
+  const v=s.p.clone().addScaledVector(s.side,8.41);v.y+=8.18;
+  if(prev&&v.distanceTo(prev)<6.65)continue;
+  if(s.i>590&&v.distanceTo(banners[0].position)<6.65)continue;
+  const panel=new THREE.Mesh(new THREE.PlaneGeometry(6.28,1.37),new THREE.MeshBasicMaterial());
+  panel.position.copy(v);panel.rotation.y=Math.atan2(-s.side.x,-s.side.z)+.21;
+  banners.push(panel);grandstand.add(panel);prev=v;
+ }
+ scene.add(grandstand);
+}
+function fillSeats(){
+ if(!spectators.length)stadium();
  const active=rivals.filter(r=>!r.dead&&!r.finished);
  const own=selNick||'ТЫ',next=active.length?Math.floor(chantIndex/2)%active.length:0;
  const names=coop?['1-й игрок','Вперёд!','2-й игрок']:
    [active[next]?.name||'Вперёд!',own,active.length>1?active[(next+1)%active.length].name:'Давай!'];
- disposeTransientObjects(placards);placards.length=0;
- for(let i=0;i<3;i++){
-  const m=racePanel(grandstand,names[i],6.1,1.48,(i-1)*6.25,9,-3.7,['#b32959','#114bae','#036752'][i],i===1?'#ffeb86':'#fff');
-  placards.push(m);
+ if(fanCall){disposeTransientObjects([fanCall]);fanCall=null;}
+ const palette=names.map((label,i)=>{
+   const m=racePanel(grandstand,label,6.1,1.48,0,0,0,['#b32959','#114bae','#036752'][i],i===1?'#ffeb86':'#fff');
+   grandstand.remove(m);return m;
+ });
+ for(const [i,panel] of banners.entries()){
+  if(!placards.length)panel.material.dispose();
+  panel.material=palette[i%3].material;
  }
+ for(const old of placards){old.material.map.dispose();old.material.dispose();old.geometry.dispose();}
+ placards.splice(0,placards.length,...palette);
  if(coop)return chantIndex%2?'Второй игрок, вперёд!':'Первый игрок, вперёд!';
  if(chantIndex%2&&active.length)return names[0]+', вперёд!';
  return selNick?selNick+', вперёд!':'Вперёд! Мы за тебя!';
 }
+const fanPose=new THREE.Object3D();
 function tickFans(dt){
- chantDelay=Math.max(0,chantDelay-dt);
- const d2=s=>Math.min(...(coop?[player,p2]:[player]).map(p=>(p.x-pts[s.i].x)**2+(p.z-pts[s.i].z)**2));
- let section=null,nearest=116**2;
- for(const s of fanSections){const dist=d2(s);if(dist<nearest){section=s;nearest=dist;}}
- grandstand.visible=!!section;if(!section)return;
- const i=section.i,side=sideAt(i);
- grandstand.position.copy(section.position);grandstand.position.y=elev(i/M);
- grandstand.rotation.y=Math.atan2(-side.x,-side.z);
- if(!chantDelay&&state==='race'&&d2(section)<40**2){
+ grandstand.visible=true;chantDelay=Math.max(0,chantDelay-dt);
+ const d2=v=>Math.min((player.x-v.x)**2+(player.z-v.z)**2,coop&&p2?(p2.x-v.x)**2+(p2.z-v.z)**2:Infinity);
+ if(!chantDelay&&state==='race'){
   const phrase=fillSeats();
-  chantIndex++;chantDelay=7;
-  Sound.cheer(phrase);
-  const shout=racePanel(grandstand,phrase,10.4,1.63,3.8,3.54,4.76,'#84205b','#fff5a2',82);
-  shout.rotation.y=.48;placards.push(shout);
+  const who=coop&&chantIndex%2?p2:player;
+  const i=nearestIndex(who.x,who.z);
+  const s=fanSections[(i+16)%M];
+  fanCall=racePanel(grandstand,phrase,10.4,1.63,0,0,0,'#84205b','#fff5a2',82);
+  fanCall.position.copy(s.p).addScaledVector(s.side,-.16);fanCall.position.y+=3.58;
+  fanCall.rotation.y=Math.atan2(-s.side.x,-s.side.z)+.48;
+  chantIndex++;chantDelay=7;Sound.cheer(phrase);
  }
- spectators.forEach(({m,h},k)=>{m.position.y=h+.34*Math.max(0,Math.sin(t*7+k*1.7));m.rotation.z=.12*Math.sin(t*4+k);m.rotation.y=.35+.26*Math.cos(t*3+k);});
- placards.forEach((m,k)=>{
-  if(k===3){m.visible=chantDelay>4.65;m.rotation.z=.05*Math.sin(t*7);return;}
-  m.position.y=9+.14*Math.sin(t*5+k);m.rotation.y=.32;m.rotation.z=.04*Math.cos(t*3+k);});
+ if(fanCall){fanCall.visible=chantDelay>4.65;fanCall.rotation.z=.05*Math.sin(t*7);}
+ for(const panel of banners)panel.visible=d2(panel.position)<126**2;
+ for(const {batch,rows} of spectators){
+  let count=0;
+  for(const {v,yaw,phase} of rows){
+   if(d2(v)>110**2)continue;
+   fanPose.position.copy(v);fanPose.position.y+=.3*Math.max(0,Math.sin(t*7+phase));
+   fanPose.rotation.set(0,yaw+.19*Math.cos(t*3+phase),.12*Math.sin(t*4+phase));
+   fanPose.updateMatrix();batch.setMatrixAt(count++,fanPose.matrix);
+  }
+  batch.count=count;batch.instanceMatrix.needsUpdate=true;
+ }
 }
 
 function cupModel(T,rank){

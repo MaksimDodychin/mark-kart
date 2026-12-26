@@ -34113,18 +34113,18 @@ function hillOpening(i, side) {
 }
 function buildHillRoads() {
   const asphalt = new MeshStandardMaterial({ color: 6584181, roughness: 0.87, side: DoubleSide });
-  const edge = new MeshStandardMaterial({ color: 16111004, roughness: 0.8, side: DoubleSide });
+  const edge2 = new MeshStandardMaterial({ color: 16111004, roughness: 0.8, side: DoubleSide });
   for (const road of hillRoads) {
     const points = road.points, group = new Group();
     worldGroup.add(group);
-    for (const [left, right, mat] of [[-hillWidth, hillWidth, asphalt], [-hillWidth, -hillWidth + 0.22, edge], [hillWidth - 0.22, hillWidth, edge]]) {
+    for (const [left, right, mat] of [[-hillWidth, hillWidth, asphalt], [-hillWidth, -hillWidth + 0.22, edge2], [hillWidth - 0.22, hillWidth, edge2]]) {
       const v = [], ix = [];
       points.forEach((p, j) => {
         const dir = points[Math.min(j + 1, points.length - 1)].clone().sub(points[Math.max(0, j - 1)]);
         dir.y = 0;
         dir.normalize();
         for (const l of [left, right])
-          v.push(p.x - dir.z * l, p.y + (mat === edge ? 0.115 : 0.095), p.z + dir.x * l);
+          v.push(p.x - dir.z * l, p.y + (mat === edge2 ? 0.115 : 0.095), p.z + dir.x * l);
         if (j) {
           const a = (j - 1) * 2;
           ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
@@ -39746,7 +39746,7 @@ function teleportStart(kart = player) {
   if (travel || state !== "race")
     return;
   const frame = document.createElement("canvas"), source = renderer.domElement;
-  const size = renderer.getSize(new Vector2()), edge = Math.min(size.x, size.y);
+  const size = renderer.getSize(new Vector2()), edge2 = Math.min(size.x, size.y);
   const gate = worldGroup.getObjectByName("royal-start-gate");
   if (gate)
     gate.visible = true;
@@ -39757,7 +39757,7 @@ function teleportStart(kart = player) {
   frame.width = frame.height = Math.min(768, Math.min(source.width, source.height));
   const vp = renderer.getViewport(new Vector4());
   try {
-    renderer.setViewport(0, 0, edge, edge);
+    renderer.setViewport(0, 0, edge2, edge2);
     renderer.render(scene, lens);
     const px2 = Math.min(source.width, source.height);
     frame.getContext("2d").drawImage(source, 0, source.height - px2, px2, px2, 0, 0, frame.width, frame.height);
@@ -39900,9 +39900,30 @@ var selNick = (() => {
     return "";
   }
 })();
-var fanSections = [19, 261, 557].map((i) => ({ i, position: pts[i].clone().addScaledVector(sideAt(i), 15.6) }));
+function terraceEdge(i) {
+  const h = hillRoads.find((r) => r.side > 0 && i >= r.start && i <= r.end);
+  if (!h)
+    return pts[i].clone().addScaledVector(sideAt(i), 11.2).setY(elev(i / M));
+  const k = (i - h.start) / (h.end - h.start) * 90, j = Math.min(89, Math.floor(k)), p = h.points[j].clone().lerp(h.points[j + 1], k - j);
+  const dir = h.points[j + 1].clone().sub(h.points[j]).setY(0).normalize();
+  return p.addScaledVector(new Vector3(-dir.z, 0, dir.x), 6.4);
+}
+var rawEdge = Array.from({ length: M }, (_, i) => terraceEdge(i));
+var edge = rawEdge.map((v, i) => {
+  const p = new Vector3();
+  for (let j = -4; j <= 4; j++)
+    p.addScaledVector(rawEdge[(i + j + M) % M], (5 - Math.abs(j)) / 25);
+  return p;
+});
+var fanSections = edge.map((p, i) => {
+  const tan = edge[(i + 2) % M].clone().sub(edge[(i + M - 2) % M]).setY(0).normalize();
+  const side = new Vector3(-tan.z, 0, tan.x);
+  return { i, p, side, position: p.clone().addScaledVector(side, 4.5) };
+});
 function blocksFans(p, box) {
-  return fanSections.some((s) => {
+  return fanSections.some((s, i) => {
+    if (i % 4)
+      return false;
     const dx = p.x - s.position.x, dz = p.z - s.position.z, d = tans[s.i];
     return Math.abs(dx * d.x + dz * d.z) < 12 && Math.abs(d.x * dz - d.z * dx) < 6.6 && box.max.y > elev(s.i / M) + 1;
   });
@@ -39951,6 +39972,23 @@ function spectator(id, color) {
     for (let i = 0; i < (g.index ? g.index.count : a.count); i++)
       idx.push(offset + (g.index ? g.index.getX(i) : i));
   });
+  const cells = /* @__PURE__ */ new Map(), vertices = [];
+  for (let i = 0; i < pos.length; i += 3) {
+    const k = [Math.round(pos[i] * 8), Math.round(pos[i + 1] * 8), Math.round(pos[i + 2] * 8), rgb[i], rgb[i + 1], rgb[i + 2]].join(",");
+    if (!cells.has(k))
+      cells.set(k, i / 3);
+    vertices.push(cells.get(k));
+  }
+  let count = 0;
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = vertices[idx[i]], b2 = vertices[idx[i + 1]], c = vertices[idx[i + 2]];
+    if (a !== b2 && b2 !== c && c !== a) {
+      idx[count++] = a;
+      idx[count++] = b2;
+      idx[count++] = c;
+    }
+  }
+  idx.length = count;
   const geo = new BufferGeometry();
   for (const [key, data] of [["position", pos], ["normal", norm], ["color", rgb]])
     geo.setAttribute(key, new Float32BufferAttribute(data, 3));
@@ -39964,85 +40002,151 @@ function spectator(id, color) {
 }
 var grandstand = new Group();
 var spectators = [];
+var banners = [];
 var placards = [];
 var chantDelay = 0;
 var chantIndex = 0;
-function fillSeats() {
-  if (!spectators.length) {
-    const models = ["robot", "retro", "upright", "shopvac", "futuristic", "mop"].map((id, i) => spectator(id, [16208706, 3389695, 16762667, 4059049, 12876287, 16675482][i]));
-    for (let j = 0; j < 3; j++) {
-      const h = 1.98 + j * 1.82, z = 3.04 - j * 3.1;
-      stageBlock(grandstand, 0, h / 2 - 2, z, 19, h + 4, 3.15, 1518419);
-      stageBlock(grandstand, 0, h - 0.23, z, 19.1, 0.38, 3.28, [16759842, 2394367, 15545954][j]);
-      for (let i = 0; i < 7; i++) {
-        const m = models[(i + 2 * j) % models.length].clone();
-        m.position.set((i - 3) * 2.59, h, z);
-        spectators.push({ m, h });
-        grandstand.add(m);
+var fanCall = null;
+function stadium() {
+  const pos = [], rgb = [], idx = [];
+  function band(a, b, y1, y2, hex) {
+    const c = new Color(hex), start = pos.length / 3;
+    fanSections.forEach(({ p, side }, i) => {
+      for (const [d, h] of [[a, y1], [b, y2]]) {
+        pos.push(p.x + side.x * d, h < 0 ? h : p.y + h, p.z + side.z * d);
+        rgb.push(c.r, c.g, c.b);
       }
-    }
-    for (const x of [-9.33, 9.33])
-      stageBlock(grandstand, x, 4.6, -4.36, 0.24, 10, 0.24, 16762949);
-    stageBlock(grandstand, 0, 9.95, -3.95, 19.6, 0.33, 1.3, 16758058);
-    scene.add(grandstand);
+      const j = start + 2 * i, k = start + 2 * ((i + 1) % M);
+      idx.push(j, j + 1, k, k, j + 1, k + 1);
+    });
   }
+  for (let r = 0; r < 3; r++) {
+    const h = 1.95 + r * 1.72, d = 3 * r;
+    band(d, d, r ? h - 1.72 : -1, h - 0.32, 1583189);
+    band(d, d, h - 0.32, h, [16757792, 2201599, 16464997][r]);
+    band(d, d + 3, h, h, 3294320);
+  }
+  band(9, 9, 5.39, -1, 1254212);
+  band(9, 9, 5.39, 8.94, 1517385);
+  band(9, 9, 8.94, 9.12, 16761409);
+  const geo = new BufferGeometry();
+  geo.setIndex(idx);
+  for (const [key, data] of [["position", pos], ["color", rgb]])
+    geo.setAttribute(key, new Float32BufferAttribute(data, 3));
+  geo.computeVertexNormals();
+  grandstand.add(new Mesh(geo, new MeshStandardMaterial({ vertexColors: true, side: DoubleSide })));
+  const models = ["robot", "retro", "upright", "shopvac", "futuristic", "mop"].map((id, i) => spectator(id, [16208706, 3389695, 16762667, 4059049, 12876287, 16675482][i]));
+  const seats = models.map(() => []);
+  for (let r = 0; r < 3; r++) {
+    let gap = 0, prev2 = null, first = null, n = 0;
+    for (const s of fanSections) {
+      const v = s.p.clone().addScaledVector(s.side, 1.5 + r * 3);
+      v.y += 1.95 + r * 1.72;
+      if (prev2)
+        gap += v.distanceTo(prev2);
+      prev2 = v;
+      if (first && (gap < 3.12 || v.distanceTo(first) < 2.78))
+        continue;
+      if (!first)
+        first = v;
+      gap = 0;
+      seats[(n++ + r * 2) % models.length].push({ v, yaw: Math.atan2(-s.side.x, -s.side.z) + 0.28, phase: r * 4 + s.i * 0.93 });
+    }
+  }
+  for (const [j, m] of models.entries()) {
+    const batch = new InstancedMesh(m.geometry, m.material, seats[j].length);
+    batch.instanceMatrix.setUsage(DynamicDrawUsage);
+    batch.frustumCulled = false;
+    spectators.push({ batch, rows: seats[j] });
+    grandstand.add(batch);
+  }
+  let prev = null;
+  for (const s of fanSections) {
+    const v = s.p.clone().addScaledVector(s.side, 8.41);
+    v.y += 8.18;
+    if (prev && v.distanceTo(prev) < 6.65)
+      continue;
+    if (s.i > 590 && v.distanceTo(banners[0].position) < 6.65)
+      continue;
+    const panel = new Mesh(new PlaneGeometry(6.28, 1.37), new MeshBasicMaterial());
+    panel.position.copy(v);
+    panel.rotation.y = Math.atan2(-s.side.x, -s.side.z) + 0.21;
+    banners.push(panel);
+    grandstand.add(panel);
+    prev = v;
+  }
+  scene.add(grandstand);
+}
+function fillSeats() {
+  if (!spectators.length)
+    stadium();
   const active = rivals.filter((r) => !r.dead && !r.finished);
   const own = selNick || "\u0422\u042B", next = active.length ? Math.floor(chantIndex / 2) % active.length : 0;
   const names = coop ? ["1-\u0439 \u0438\u0433\u0440\u043E\u043A", "\u0412\u043F\u0435\u0440\u0451\u0434!", "2-\u0439 \u0438\u0433\u0440\u043E\u043A"] : [active[next]?.name || "\u0412\u043F\u0435\u0440\u0451\u0434!", own, active.length > 1 ? active[(next + 1) % active.length].name : "\u0414\u0430\u0432\u0430\u0439!"];
-  disposeTransientObjects(placards);
-  placards.length = 0;
-  for (let i = 0; i < 3; i++) {
-    const m = racePanel(grandstand, names[i], 6.1, 1.48, (i - 1) * 6.25, 9, -3.7, ["#b32959", "#114bae", "#036752"][i], i === 1 ? "#ffeb86" : "#fff");
-    placards.push(m);
+  if (fanCall) {
+    disposeTransientObjects([fanCall]);
+    fanCall = null;
   }
+  const palette = names.map((label, i) => {
+    const m = racePanel(grandstand, label, 6.1, 1.48, 0, 0, 0, ["#b32959", "#114bae", "#036752"][i], i === 1 ? "#ffeb86" : "#fff");
+    grandstand.remove(m);
+    return m;
+  });
+  for (const [i, panel] of banners.entries()) {
+    if (!placards.length)
+      panel.material.dispose();
+    panel.material = palette[i % 3].material;
+  }
+  for (const old of placards) {
+    old.material.map.dispose();
+    old.material.dispose();
+    old.geometry.dispose();
+  }
+  placards.splice(0, placards.length, ...palette);
   if (coop)
     return chantIndex % 2 ? "\u0412\u0442\u043E\u0440\u043E\u0439 \u0438\u0433\u0440\u043E\u043A, \u0432\u043F\u0435\u0440\u0451\u0434!" : "\u041F\u0435\u0440\u0432\u044B\u0439 \u0438\u0433\u0440\u043E\u043A, \u0432\u043F\u0435\u0440\u0451\u0434!";
   if (chantIndex % 2 && active.length)
     return names[0] + ", \u0432\u043F\u0435\u0440\u0451\u0434!";
   return selNick ? selNick + ", \u0432\u043F\u0435\u0440\u0451\u0434!" : "\u0412\u043F\u0435\u0440\u0451\u0434! \u041C\u044B \u0437\u0430 \u0442\u0435\u0431\u044F!";
 }
+var fanPose = new Object3D();
 function tickFans(dt) {
+  grandstand.visible = true;
   chantDelay = Math.max(0, chantDelay - dt);
-  const d2 = (s) => Math.min(...(coop ? [player, p2] : [player]).map((p) => (p.x - pts[s.i].x) ** 2 + (p.z - pts[s.i].z) ** 2));
-  let section = null, nearest = 116 ** 2;
-  for (const s of fanSections) {
-    const dist = d2(s);
-    if (dist < nearest) {
-      section = s;
-      nearest = dist;
-    }
-  }
-  grandstand.visible = !!section;
-  if (!section)
-    return;
-  const i = section.i, side = sideAt(i);
-  grandstand.position.copy(section.position);
-  grandstand.position.y = elev(i / M);
-  grandstand.rotation.y = Math.atan2(-side.x, -side.z);
-  if (!chantDelay && state === "race" && d2(section) < 40 ** 2) {
+  const d2 = (v) => Math.min((player.x - v.x) ** 2 + (player.z - v.z) ** 2, coop && p2 ? (p2.x - v.x) ** 2 + (p2.z - v.z) ** 2 : Infinity);
+  if (!chantDelay && state === "race") {
     const phrase = fillSeats();
+    const who = coop && chantIndex % 2 ? p2 : player;
+    const i = nearestIndex(who.x, who.z);
+    const s = fanSections[(i + 16) % M];
+    fanCall = racePanel(grandstand, phrase, 10.4, 1.63, 0, 0, 0, "#84205b", "#fff5a2", 82);
+    fanCall.position.copy(s.p).addScaledVector(s.side, -0.16);
+    fanCall.position.y += 3.58;
+    fanCall.rotation.y = Math.atan2(-s.side.x, -s.side.z) + 0.48;
     chantIndex++;
     chantDelay = 7;
     Sound.cheer(phrase);
-    const shout = racePanel(grandstand, phrase, 10.4, 1.63, 3.8, 3.54, 4.76, "#84205b", "#fff5a2", 82);
-    shout.rotation.y = 0.48;
-    placards.push(shout);
   }
-  spectators.forEach(({ m, h }, k) => {
-    m.position.y = h + 0.34 * Math.max(0, Math.sin(t * 7 + k * 1.7));
-    m.rotation.z = 0.12 * Math.sin(t * 4 + k);
-    m.rotation.y = 0.35 + 0.26 * Math.cos(t * 3 + k);
-  });
-  placards.forEach((m, k) => {
-    if (k === 3) {
-      m.visible = chantDelay > 4.65;
-      m.rotation.z = 0.05 * Math.sin(t * 7);
-      return;
+  if (fanCall) {
+    fanCall.visible = chantDelay > 4.65;
+    fanCall.rotation.z = 0.05 * Math.sin(t * 7);
+  }
+  for (const panel of banners)
+    panel.visible = d2(panel.position) < 126 ** 2;
+  for (const { batch, rows } of spectators) {
+    let count = 0;
+    for (const { v, yaw, phase } of rows) {
+      if (d2(v) > 110 ** 2)
+        continue;
+      fanPose.position.copy(v);
+      fanPose.position.y += 0.3 * Math.max(0, Math.sin(t * 7 + phase));
+      fanPose.rotation.set(0, yaw + 0.19 * Math.cos(t * 3 + phase), 0.12 * Math.sin(t * 4 + phase));
+      fanPose.updateMatrix();
+      batch.setMatrixAt(count++, fanPose.matrix);
     }
-    m.position.y = 9 + 0.14 * Math.sin(t * 5 + k);
-    m.rotation.y = 0.32;
-    m.rotation.z = 0.04 * Math.cos(t * 3 + k);
-  });
+    batch.count = count;
+    batch.instanceMatrix.needsUpdate = true;
+  }
 }
 function cupModel(T, rank) {
   const cup = new T.Group();
