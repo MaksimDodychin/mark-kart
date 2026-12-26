@@ -33793,7 +33793,7 @@ var Sound = /* @__PURE__ */ (() => {
       chanting = null;
     }
   }
-  function cheer(nick) {
+  function cheer(phrase) {
     if (!ctx || muted || document.hidden)
       return;
     const now2 = ctx.currentTime, noise2 = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 1.68), ctx.sampleRate), a = noise2.getChannelData(0);
@@ -33818,12 +33818,12 @@ var Sound = /* @__PURE__ */ (() => {
       src.start(now2);
     }
     const synth = window.speechSynthesis;
-    if (!nick || !synth || synth.speaking || !window.SpeechSynthesisUtterance)
+    if (!phrase || !synth || synth.speaking || !window.SpeechSynthesisUtterance)
       return;
     const ru = synth.getVoices().find((v) => v.localService && /^ru/i.test(v.lang));
     if (!ru)
       return;
-    const u = new SpeechSynthesisUtterance(nick + ", \u0432\u043F\u0435\u0440\u0451\u0434!");
+    const u = new SpeechSynthesisUtterance(phrase);
     u.lang = "ru-RU";
     u.voice = ru;
     u.pitch = 1.22;
@@ -39986,20 +39986,32 @@ function fillSeats() {
     stageBlock(grandstand, 0, 9.95, -3.95, 19.6, 0.33, 1.3, 16758058);
     scene.add(grandstand);
   }
-  const names = coop ? ["1-\u0439 \u0438\u0433\u0440\u043E\u043A", "2-\u0439 \u0438\u0433\u0440\u043E\u043A"] : rivals.map((r) => r.name);
+  const active = rivals.filter((r) => !r.dead && !r.finished);
+  const own = selNick || "\u0422\u042B", next = active.length ? Math.floor(chantIndex / 2) % active.length : 0;
+  const names = coop ? ["1-\u0439 \u0438\u0433\u0440\u043E\u043A", "\u0412\u043F\u0435\u0440\u0451\u0434!", "2-\u0439 \u0438\u0433\u0440\u043E\u043A"] : [active[next]?.name || "\u0412\u043F\u0435\u0440\u0451\u0434!", own, active.length > 1 ? active[(next + 1) % active.length].name : "\u0414\u0430\u0432\u0430\u0439!"];
   disposeTransientObjects(placards);
   placards.length = 0;
   for (let i = 0; i < 3; i++) {
-    const m = racePanel(grandstand, names[(chantIndex + i) % names.length], 6.1, 1.48, (i - 1) * 6.25, 9, -3.7, ["#b32959", "#114bae", "#036752"][i]);
+    const m = racePanel(grandstand, names[i], 6.1, 1.48, (i - 1) * 6.25, 9, -3.7, ["#b32959", "#114bae", "#036752"][i], i === 1 ? "#ffeb86" : "#fff");
     placards.push(m);
   }
-  chantIndex++;
-  grandstand.visible = false;
+  if (coop)
+    return chantIndex % 2 ? "\u0412\u0442\u043E\u0440\u043E\u0439 \u0438\u0433\u0440\u043E\u043A, \u0432\u043F\u0435\u0440\u0451\u0434!" : "\u041F\u0435\u0440\u0432\u044B\u0439 \u0438\u0433\u0440\u043E\u043A, \u0432\u043F\u0435\u0440\u0451\u0434!";
+  if (chantIndex % 2 && active.length)
+    return names[0] + ", \u0432\u043F\u0435\u0440\u0451\u0434!";
+  return selNick ? selNick + ", \u0432\u043F\u0435\u0440\u0451\u0434!" : "\u0412\u043F\u0435\u0440\u0451\u0434! \u041C\u044B \u0437\u0430 \u0442\u0435\u0431\u044F!";
 }
 function tickFans(dt) {
   chantDelay = Math.max(0, chantDelay - dt);
   const d2 = (s) => Math.min(...(coop ? [player, p2] : [player]).map((p) => (p.x - pts[s.i].x) ** 2 + (p.z - pts[s.i].z) ** 2));
-  const section = fanSections.find((s) => d2(s) < 116 ** 2);
+  let section = null, nearest = 116 ** 2;
+  for (const s of fanSections) {
+    const dist = d2(s);
+    if (dist < nearest) {
+      section = s;
+      nearest = dist;
+    }
+  }
   grandstand.visible = !!section;
   if (!section)
     return;
@@ -40008,12 +40020,11 @@ function tickFans(dt) {
   grandstand.position.y = elev(i / M);
   grandstand.rotation.y = Math.atan2(-side.x, -side.z);
   if (!chantDelay && state === "race" && d2(section) < 40 ** 2) {
-    fillSeats();
-    grandstand.visible = true;
+    const phrase = fillSeats();
+    chantIndex++;
     chantDelay = 7;
-    const nick = coop ? chantIndex % 2 ? "\u041F\u0435\u0440\u0432\u044B\u0439 \u0438\u0433\u0440\u043E\u043A" : "\u0412\u0442\u043E\u0440\u043E\u0439 \u0438\u0433\u0440\u043E\u043A" : rivals[chantIndex % rivals.length].name;
-    Sound.cheer(nick);
-    const shout = racePanel(grandstand, nick + "!", 7.6, 1.35, 4.91, 3.54, 4.63, "#84205b", "#fff5a2", 93);
+    Sound.cheer(phrase);
+    const shout = racePanel(grandstand, phrase, 10.4, 1.63, 3.8, 3.54, 4.76, "#84205b", "#fff5a2", 82);
     shout.rotation.y = 0.48;
     placards.push(shout);
   }
@@ -40024,8 +40035,8 @@ function tickFans(dt) {
   });
   placards.forEach((m, k) => {
     if (k === 3) {
-      m.visible = chantDelay > 5.7;
-      m.rotation.z = 0.06 * Math.sin(t * 7);
+      m.visible = chantDelay > 4.65;
+      m.rotation.z = 0.05 * Math.sin(t * 7);
       return;
     }
     m.position.y = 9 + 0.14 * Math.sin(t * 5 + k);
@@ -40198,8 +40209,12 @@ function renderAwards(dt) {
     if (!w.given && phase >= 1.1) {
       w.given = true;
       Sound.coin();
-      if (w === winners[0])
-        Sound.cheer();
+      if (w === winners[0]) {
+        const first = coop ? w.mesh === player.mesh ? "\u041F\u0435\u0440\u0432\u044B\u0439 \u0438\u0433\u0440\u043E\u043A" : "\u0412\u0442\u043E\u0440\u043E\u0439 \u0438\u0433\u0440\u043E\u043A" : w.name;
+        const phrase = first === "\u0422\u042B" ? "\u0422\u044B \u0447\u0435\u043C\u043F\u0438\u043E\u043D!" : first + " \u2014 \u0447\u0435\u043C\u043F\u0438\u043E\u043D!";
+        racePanel(stage, phrase, 12, 1.52, 0, 6.17, -2.77, "#241458", "#ffd65c", 78);
+        Sound.cheer(phrase);
+      }
     }
     animateDronePropellers(w.mesh, dt);
   }
