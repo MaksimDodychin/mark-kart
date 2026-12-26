@@ -31551,18 +31551,22 @@ function tickGate(dt) {
   a.age += dt;
   if (a.age >= 1.13 && !a.switched) {
     a.switched = true;
-    selLoc = a.options[0].i;
-    buildWorld();
-    buildItems();
-    refreshLocs();
-    for (const kart of [player, p2])
-      if (kart)
-        kart.hitCd = Math.max(kart.hitCd, 1.5);
-    if (outlinePass)
-      outlinePass.selectedObjects = [player.mesh, ...p2 ? [p2.mesh] : rivals.map((r) => r.mesh)];
-    Sound.sewer(LOCATIONS[selLoc].id === "sewer");
-    Sound.boost();
-    chaseCam(0, true);
+    if (a.back)
+      landAtStart(a.back);
+    else {
+      selLoc = a.options[0].i;
+      buildWorld();
+      buildItems();
+      refreshLocs();
+      for (const kart of [player, p2])
+        if (kart)
+          kart.hitCd = Math.max(kart.hitCd, 1.5);
+      if (outlinePass)
+        outlinePass.selectedObjects = [player.mesh, ...p2 ? [p2.mesh] : rivals.map((r) => r.mesh)];
+      Sound.sewer(LOCATIONS[selLoc].id === "sewer");
+      Sound.boost();
+      chaseCam(0, true);
+    }
   }
   if (a.age >= 1.7) {
     closeGate();
@@ -31582,20 +31586,21 @@ function drawGate(age) {
     const u = Math.max(0, Math.min(1, (age - a) / (b - a)));
     return u * u * (3 - 2 * u);
   };
+  const back = !!travel.back;
   const intro = ramp(0, 0.35), jump = ramp(0.74, 1.15), fade = 1 - ramp(1.17, 1.68);
   g.clearRect(0, 0, W, H);
   g.save();
   g.translate(W * 0.5, H * 0.5);
   g.globalAlpha = fade * (0.32 + 0.68 * intro);
   const bg = g.createRadialGradient(0, 0, 0, 0, 0, far);
-  bg.addColorStop(0, "#317ea6");
-  bg.addColorStop(0.38, "#291669");
+  bg.addColorStop(0, back ? "#ed702f" : "#317ea6");
+  bg.addColorStop(0.38, back ? "#641030" : "#291669");
   bg.addColorStop(1, "#06021a");
   g.fillStyle = bg;
   g.fillRect(-W / 2, -H / 2, W, H);
   for (let i = 0; i < 80; i++) {
     const a = 2.4 * i + age * 0.25, v = (7e-3 * i * i + age * 0.93) % 1, r = D * 0.115 + v * v * far;
-    g.strokeStyle = i % 3 ? "#7ceaff86" : "#e394ffad";
+    g.strokeStyle = back ? "#ffcd7caa" : i % 3 ? "#7ceaff86" : "#e394ffad";
     g.lineWidth = D * (1e-3 + 4e-3 * v);
     g.beginPath();
     g.moveTo(r * Math.cos(a), r * Math.sin(a));
@@ -31607,7 +31612,7 @@ function drawGate(age) {
     g.beginPath();
     g.arc(0, 0, D * 0.11 + f * f * far, 0, TAU);
     g.lineWidth = 1 + f * D * 0.02;
-    g.strokeStyle = i % 2 ? "#bc7aff60" : "#80fbff65";
+    g.strokeStyle = back ? i % 2 ? "#ff794cc0" : "#ffce77bb" : i % 2 ? "#bc7aff60" : "#80fbff65";
     g.stroke();
   }
   const portrait = W < H;
@@ -31615,7 +31620,7 @@ function drawGate(age) {
     const { image, loc } = travel.options[i], side = i === 1 ? -1 : 1;
     const orbit = (0.3 + 0.11 * intro + 0.43 * jump) * D;
     const x = i ? orbit * side * (portrait ? 0.38 : 1) : 0, y = i ? orbit * side * (portrait ? 1 : 0.19 * Math.cos(age * 3)) : 0;
-    const r = i ? D * (0.025 + 0.12 * intro) : D * (0.04 + 0.19 * intro) + far * jump;
+    const r = i ? D * (0.025 + 0.12 * intro) : D * (0.04 + (back ? 0.26 : 0.19) * intro) + far * jump;
     g.save();
     g.translate(x, y);
     g.globalAlpha = fade * (i ? (1 - jump) * intro : 1);
@@ -31625,15 +31630,17 @@ function drawGate(age) {
     g.fill();
     g.save();
     g.clip();
-    if (image.naturalWidth) {
+    if (back) {
+      g.drawImage(image, -r, -r, r * 2, r * 2);
+    } else if (image.naturalWidth) {
       const size = r * 2.08;
       g.drawImage(image, -size * 0.8, -size * 0.5, size * 1.6, size);
     }
     g.restore();
     g.lineWidth = D * 0.012;
     g.shadowBlur = D * 0.033;
-    g.shadowColor = i ? "#b874ff" : "#00eaff";
-    g.strokeStyle = i ? "#c297ff" : "#69faff";
+    g.shadowColor = back ? "#ff6824" : i ? "#b874ff" : "#00eaff";
+    g.strokeStyle = back ? "#ffbc5f" : i ? "#c297ff" : "#69faff";
     g.stroke();
     g.shadowBlur = 0;
     g.lineWidth = D * 4e-3;
@@ -31655,20 +31662,56 @@ function drawGate(age) {
   g.shadowBlur = 10;
   g.shadowColor = "#08041e";
   g.font = "900 " + Math.round(0.053 * D) + "px system-ui";
-  g.fillText(travel.options[0].loc.name, 0, D * (portrait ? 0.285 : 0.35), W * 0.78);
+  g.fillText(travel.options[0].loc.name, 0, D * (back ? 0.407 : portrait ? 0.285 : 0.35), W * 0.78);
   g.restore();
 }
-function teleportStart() {
-  const t2 = tans[0];
-  player.x = pts[0].x;
-  player.z = pts[0].z;
-  player.h = Math.atan2(t2.x, t2.z);
-  player.speed = 4;
-  player.prevU = nearestIndex(pts[0].x, pts[0].z) / M;
-  player.hitCd = 0.8;
-  teleCd = 2;
-  flashEl.animate([{ opacity: 0.5 }, { opacity: 0 }], { duration: 450 });
+function teleportStart(kart = player) {
+  if (travel || state !== "race")
+    return;
+  const frame = document.createElement("canvas"), source = renderer.domElement;
+  const size = renderer.getSize(new Vector2()), edge = Math.min(size.x, size.y);
+  const gate = worldGroup.getObjectByName("royal-start-gate");
+  if (gate)
+    gate.visible = true;
+  const lens = new PerspectiveCamera(61, 1, 0.25, 400);
+  lens.position.copy(pts[0]).addScaledVector(tans[0], -23);
+  lens.position.y = 6.6;
+  lens.lookAt(pts[0].x, 5, pts[0].z);
+  frame.width = frame.height = Math.min(768, Math.min(source.width, source.height));
+  const vp = renderer.getViewport(new Vector4());
+  try {
+    renderer.setViewport(0, 0, edge, edge);
+    renderer.render(scene, lens);
+    const px2 = Math.min(source.width, source.height);
+    frame.getContext("2d").drawImage(source, 0, source.height - px2, px2, px2, 0, 0, frame.width, frame.height);
+  } finally {
+    renderer.setViewport(vp);
+  }
+  travel = { age: 0, back: kart, switched: false, options: [{ loc: { name: coop ? kart === player ? "1-\u0439 \u0438\u0433\u0440\u043E\u043A \xB7 \u041D\u0430 \u0441\u0442\u0430\u0440\u0442!" : "2-\u0439 \u0438\u0433\u0440\u043E\u043A \xB7 \u041D\u0430 \u0441\u0442\u0430\u0440\u0442!" : "\u041D\u0430 \u0441\u0442\u0430\u0440\u0442!" }, image: frame }] };
   Sound.crash();
+  gateLayer.style.display = "block";
+  drawGate(0);
+}
+function landAtStart(P) {
+  teleTo(P, 0);
+  P.air = P.skid = P.dist = 0;
+  P.score = P.lap;
+  P.hitCd = 0.8;
+  if (P === player) {
+    teleCd = 2;
+    P.speed = 4;
+  }
+  P.mesh.position.set(P.x, 0, P.z);
+  P.mesh.rotation.set(0, P.h + Math.PI, 0);
+  const shadow = shadows[P === player ? 0 : 1];
+  if (shadow)
+    shadow.position.set(P.x, 0.06, P.z);
+  camFor(P, P === player ? camera : camera2, 0, true);
+  Sound.boost();
+  if (coop)
+    coopHud();
+  else
+    rankHud();
 }
 var bonusT = 0;
 var savedSky = null;
@@ -33551,8 +33594,10 @@ function updateItemsP2(dt) {
         return;
       }
     } else if (it.type === "portal_start") {
-      if (P.teleCd <= 0)
-        teleTo(P, 0);
+      if (P.teleCd <= 0) {
+        teleportStart(P);
+        return;
+      }
     } else if (it.type === "portal_bonus") {
     } else if (P.air > 0) {
     } else if (it.type === "boost" && it.cd2 <= 0) {

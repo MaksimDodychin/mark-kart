@@ -3046,11 +3046,14 @@ function tickGate(dt){
   a.age+=dt;
   if(a.age>=1.13&&!a.switched){
     a.switched=true;
+    if(a.back)landAtStart(a.back);
+    else{
     selLoc=a.options[0].i;buildWorld();buildItems();refreshLocs();
     for(const kart of [player,p2])if(kart)kart.hitCd=Math.max(kart.hitCd,1.5);
     if(outlinePass)outlinePass.selectedObjects=[player.mesh,...(p2?[p2.mesh]:rivals.map(r=>r.mesh))];
     Sound.sewer(LOCATIONS[selLoc].id==='sewer');Sound.boost();
     chaseCam(0,true);
+    }
   }
   if(a.age>=1.7){closeGate();return;}
   drawGate(a.age);
@@ -3061,47 +3064,74 @@ function drawGate(age){
   if(c.width!==W||c.height!==H){c.width=W;c.height=H;}
   const D=Math.min(W,H),far=Math.hypot(W,H)*.55,TAU=2*Math.PI;
   const ramp=(a,b)=>{const u=Math.max(0,Math.min(1,(age-a)/(b-a)));return u*u*(3-2*u);};
+  const back=!!travel.back;
   const intro=ramp(0,.35),jump=ramp(.74,1.15),fade=1-ramp(1.17,1.68);
   g.clearRect(0,0,W,H);g.save();g.translate(W*.5,H*.5);
   g.globalAlpha=fade*(.32+.68*intro);
   const bg=g.createRadialGradient(0,0,0,0,0,far);
-  bg.addColorStop(0,'#317ea6');bg.addColorStop(.38,'#291669');bg.addColorStop(1,'#06021a');
+  bg.addColorStop(0,back?'#ed702f':'#317ea6');bg.addColorStop(.38,back?'#641030':'#291669');bg.addColorStop(1,'#06021a');
   g.fillStyle=bg;g.fillRect(-W/2,-H/2,W,H);
   for(let i=0;i<80;i++){
     const a=2.4*i+age*.25,v=(.007*i*i+age*.93)%1,r=D*.115+v*v*far;
-    g.strokeStyle=i%3?'#7ceaff86':'#e394ffad';g.lineWidth=D*(.001+.004*v);
+    g.strokeStyle=back?'#ffcd7caa':i%3?'#7ceaff86':'#e394ffad';g.lineWidth=D*(.001+.004*v);
     g.beginPath();g.moveTo(r*Math.cos(a),r*Math.sin(a));g.lineTo((r+v*.19*D)*Math.cos(a+.009),(r+v*.19*D)*Math.sin(a+.009));g.stroke();
   }
   for(let i=0;i<5;i++){
     const f=(age*1.35+i/5)%1;
-    g.beginPath();g.arc(0,0,D*.11+f*f*far,0,TAU);g.lineWidth=1+f*D*.02;g.strokeStyle=i%2?'#bc7aff60':'#80fbff65';g.stroke();
+    g.beginPath();g.arc(0,0,D*.11+f*f*far,0,TAU);g.lineWidth=1+f*D*.02;g.strokeStyle=back?(i%2?'#ff794cc0':'#ffce77bb'):i%2?'#bc7aff60':'#80fbff65';g.stroke();
   }
   const portrait=W<H;
   for(let i=travel.options.length-1;i>=0;i--){
     const {image,loc}=travel.options[i],side=i===1?-1:1;
     const orbit=(.3+.11*intro+.43*jump)*D;
     const x=i?orbit*side*(portrait?.38:1):0,y=i?orbit*side*(portrait?1:.19*Math.cos(age*3)):0;
-    const r=i?D*(.025+.12*intro):D*(.04+.19*intro)+far*jump;
+    const r=i?D*(.025+.12*intro):D*(.04+(back?.26:.19)*intro)+far*jump;
     g.save();g.translate(x,y);g.globalAlpha=fade*(i?(1-jump)*intro:1);
     g.beginPath();g.arc(0,0,r,0,TAU);g.fillStyle='#160b4a';g.fill();
     g.save();g.clip();
-    if(image.naturalWidth){
+    if(back){g.drawImage(image,-r,-r,r*2,r*2);}else if(image.naturalWidth){
       const size=r*2.08;
       g.drawImage(image,-size*.8,-size*.5,size*1.6,size);
     }
     g.restore();
-    g.lineWidth=D*.012;g.shadowBlur=D*.033;g.shadowColor=i?'#b874ff':'#00eaff';
-    g.strokeStyle=i?'#c297ff':'#69faff';g.stroke();g.shadowBlur=0;g.lineWidth=D*.004;g.strokeStyle='#fff';g.stroke();
+    g.lineWidth=D*.012;g.shadowBlur=D*.033;g.shadowColor=back?'#ff6824':i?'#b874ff':'#00eaff';
+    g.strokeStyle=back?'#ffbc5f':i?'#c297ff':'#69faff';g.stroke();g.shadowBlur=0;g.lineWidth=D*.004;g.strokeStyle='#fff';g.stroke();
     g.save();g.rotate(age*(side*3.2));
     for(let n=0;n<6;n++){g.beginPath();g.arc(0,0,r+D*.017,n*TAU/6,n*TAU/6+.65);g.stroke();}
     g.restore();g.restore();
   }
   g.globalAlpha=fade*ramp(.28,.65);g.textAlign='center';g.fillStyle='white';g.shadowBlur=10;g.shadowColor='#08041e';
-  g.font='900 '+Math.round(.053*D)+'px system-ui';g.fillText(travel.options[0].loc.name,0,D*(portrait?.285:.35),W*.78);
+  g.font='900 '+Math.round(.053*D)+'px system-ui';g.fillText(travel.options[0].loc.name,0,D*(back?.407:portrait?.285:.35),W*.78);
   g.restore();
 }
-function teleportStart(){ const t=tans[0]; player.x=pts[0].x; player.z=pts[0].z; player.h=Math.atan2(t.x,t.z); player.speed=4; player.prevU=nearestIndex(pts[0].x,pts[0].z)/M; player.hitCd=0.8; teleCd=2.0;
-  flashEl.animate([{opacity:.5},{opacity:0}],{duration:450}); Sound.crash(); }
+// Оранжевая ловушка показывает именно ворота текущей трассы, включая сезонный декор.
+function teleportStart(kart=player){
+  if(travel||state!=='race')return;
+  const frame=document.createElement('canvas'),source=renderer.domElement;
+  const size=renderer.getSize(new THREE.Vector2()),edge=Math.min(size.x,size.y);
+  const gate=worldGroup.getObjectByName("royal-start-gate");if(gate)gate.visible=true;
+  const lens=new THREE.PerspectiveCamera(61,1,.25,400);
+  lens.position.copy(pts[0]).addScaledVector(tans[0],-23);lens.position.y=6.6;
+  lens.lookAt(pts[0].x,5,pts[0].z);
+  frame.width=frame.height=Math.min(768,Math.min(source.width,source.height));
+  const vp=renderer.getViewport(new THREE.Vector4());
+  try{
+    renderer.setViewport(0,0,edge,edge);
+    renderer.render(scene,lens);
+    const px=Math.min(source.width,source.height);
+    frame.getContext('2d').drawImage(source,0,source.height-px,px,px,0,0,frame.width,frame.height);
+  }finally{renderer.setViewport(vp);}
+  travel={age:0,back:kart,switched:false,options:[{loc:{name:coop?(kart===player?'1-й игрок · На старт!':'2-й игрок · На старт!'):'На старт!'},image:frame}]};
+  Sound.crash();gateLayer.style.display='block';drawGate(0);
+}
+function landAtStart(P){
+  teleTo(P,0);P.air=P.skid=P.dist=0;P.score=P.lap;P.hitCd=.8;
+  if(P===player){teleCd=2;P.speed=4;}
+  P.mesh.position.set(P.x,0,P.z);P.mesh.rotation.set(0,P.h+Math.PI,0);
+  const shadow=shadows[P===player?0:1];if(shadow)shadow.position.set(P.x,.06,P.z);
+  camFor(P,P===player?camera:camera2,0,true);
+  Sound.boost();if(coop)coopHud();else rankHud();
+}
 let bonusT=0, savedSky=null;
 const skyBonus=skyGrad('#caa14a','#ffd86a','#fff0b0');
 function enterBonus(){
@@ -3850,7 +3880,7 @@ function updateItemsP2(dt){ const P=p2; if(!P)return;const magnetRadius=kartUpgr
     else if(it.type==='battery'){scene.remove(it.mesh);it.r=0;P.power=kartUpgradeStats(P).batterySeconds;Sound.boost();}
     else if(it.type==='magnet'){scene.remove(it.mesh);it.r=0;P.magnet=30;Sound.boost();}
     else if(it.type==='portal'){ if(P.teleCd<=0){achBump('portals');teleport();return;} }
-    else if(it.type==='portal_start'){ if(P.teleCd<=0) teleTo(P,0); }
+    else if(it.type==='portal_start'){ if(P.teleCd<=0){teleportStart(P);return;} }
     else if(it.type==='portal_bonus'){ /* бонус-мир вдвоём не уводим — там одна камера */ }
     else if(P.air>0){}
     else if(it.type==='boost'&&it.cd2<=0){P.speed=Math.min(46,P.speed+16);it.cd2=0.6;Sound.boost();}
