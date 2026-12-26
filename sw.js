@@ -1,6 +1,6 @@
-// service worker (версия по содержимому: bbbb791965)
+// service worker (версия по содержимому: bebc522599)
 // страница игры — network-first (всегда свежая при интернете), офлайн — из кэша.
-const CACHE = 'mark-kart-bbbb791965';
+const CACHE = 'mark-kart-bebc522599';
 const ASSETS = ['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-512-maskable.png','./apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, {cache:'reload'})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
@@ -21,8 +21,8 @@ self.addEventListener('activate', e => {
       for (const w of окна) {
         if (!w.url.startsWith(self.registration.scope)) continue;
         const адрес = new URL(w.url);
-        if (адрес.searchParams.get('v') === 'bbbb791965') continue;
-        адрес.searchParams.set('v','bbbb791965');
+        if (адрес.searchParams.get('v') === 'bebc522599') continue;
+        адрес.searchParams.set('v','bebc522599');
         w.navigate(адрес.href).catch(() => {});
       }
     } catch (_) {}
